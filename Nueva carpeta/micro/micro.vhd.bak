@@ -1,0 +1,88 @@
+LIBRARY ieee;
+USE ieee.std_logic_1164.ALL;
+USE ieee.numeric_std.ALL;
+
+ENTITY micro IS
+    PORT (
+        clk      : IN std_logic;  -- Reloj rápido de 50MHz de la FPGA
+        reset    : IN std_logic;  -- Switch para reiniciar el sistema
+        sensor   : IN std_logic;  -- Switch que simula si la persona entra ('1') o sale ('0')
+        alarma   : OUT std_logic; -- LED Rojo: Indica que pasó los 35s
+        exito    : OUT std_logic; -- LED Verde (Felicitación): Salió antes de los 35s
+        t_base   : OUT std_logic_vector(5 DOWNTO 0); -- Ver el tiempo de 0 a 35 en LEDs
+        t_extra  : OUT std_logic_vector(7 DOWNTO 0)  -- Ver el tiempo extra en LEDs
+    );
+END micro;
+
+ARCHITECTURE mixta OF micro IS
+
+    -- Señales internas de conexión
+    SIGNAL clk_1s : std_logic;
+    SIGNAL cuenta_35 : UNSIGNED(5 DOWNTO 0) := (others => '0');
+    SIGNAL cuenta_facturacion : UNSIGNED(7 DOWNTO 0) := (others => '0');
+    SIGNAL memoria_exito : std_logic := '0';
+
+    -- Llamamos a tu componente divisor (¡Asegúrate de tener el archivo divisor.vhd en tu proyecto!)
+    COMPONENT divisor
+        PORT (
+            clk : IN std_logic;
+            reset : IN std_logic;
+            slow_clk: OUT std_logic
+        );
+    END COMPONENT;
+
+BEGIN
+
+    -- 1. ARQUITECTURA ESTRUCTURAL: Instanciación de componentes
+    -- Aquí ensamblamos las "piezas". Conectamos el reloj rápido de la placa al divisor
+    -- para obtener pulsos exactos de 1 segundo.
+    reloj_lento: divisor
+    PORT MAP (
+        clk => clk,
+        reset => reset,
+        slow_clk => clk_1s
+    );
+
+    -- 2. ARQUITECTURA COMPORTAMENTAL: Procesos y estados
+    -- Aquí definimos el comportamiento paso a paso del sistema, evaluando qué hacer en cada segundo.
+    PROCESS(clk_1s, reset)
+    BEGIN
+        IF reset = '1' THEN
+            cuenta_35 <= (others => '0');
+            cuenta_facturacion <= (others => '0');
+            memoria_exito <= '0';
+            
+        ELSIF rising_edge(clk_1s) THEN
+            IF sensor = '1' THEN
+                -- CASO A: La persona está ocupando el espacio
+                memoria_exito <= '0'; -- Apagamos cualquier felicitación anterior
+                
+                IF cuenta_35 < 35 THEN
+                    cuenta_35 <= cuenta_35 + 1; -- Temporizador de 35s
+                ELSE
+                    -- Pasaron los 35s, el primer contador se detiene e inicia el de facturación
+                    cuenta_facturacion <= cuenta_facturacion + 1;
+                END IF;
+                
+            ELSE
+                -- CASO B: El espacio está libre (sensor = '0')
+                IF cuenta_35 > 0 AND cuenta_35 < 35 THEN
+                    -- Si la persona estuvo ahí, pero se fue antes de llegar a 35, guardamos el éxito
+                    memoria_exito <= '1';
+                END IF;
+                
+                -- Detenemos y vaciamos los contadores listos para la próxima persona
+                cuenta_35 <= (others => '0');
+                cuenta_facturacion <= (others => '0');
+            END IF;
+        END IF;
+    END PROCESS;
+
+    -- 3. ARQUITECTURA DE FLUJO DE DATOS: Asignaciones directas y concurrentes
+    -- Aquí la información fluye directamente hacia las salidas (pines) mediante compuertas lógicas simples.
+    alarma  <= '1' WHEN (sensor = '1' AND cuenta_35 >= 35) ELSE '0';
+    exito   <= memoria_exito;
+    t_base  <= std_logic_vector(cuenta_35);
+    t_extra <= std_logic_vector(cuenta_facturacion);
+
+END mixta;

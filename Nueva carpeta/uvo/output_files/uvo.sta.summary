@@ -1,0 +1,101 @@
+------------------------------------------------------------
+TimeQuest Timing Analyzer Summary
+------------------------------------------------------------
+
+Type  : Slow 1200mV 85C Model Setup 'clk'
+Slack : -2.785
+TNS   : -101.177
+
+Type  : Slow 1200mV 85C Model Setup 'divisor:reloj_lento|div[25]'
+Slack : -1.573
+TNS   : -13.639
+
+Type  : Slow 1200mV 85C Model Hold 'clk'
+Slack : -0.061
+TNS   : -0.061
+
+Type  : Slow 1200mV 85C Model Hold 'divisor:reloj_lento|div[25]'
+Slack : 0.358
+TNS   : 0.000
+
+Type  : Slow 1200mV 85C Model Recovery 'divisor:reloj_lento|div[25]'
+Slack : -1.123
+TNS   : -12.168
+
+Type  : Slow 1200mV 85C Model Removal 'divisor:reloj_lento|div[25]'
+Slack : 1.289
+TNS   : 0.000
+
+Type  : Slow 1200mV 85C Model Minimum Pulse Width 'clk'
+Slack : -3.000
+TNS   : -59.000
+
+Type  : Slow 1200mV 85C Model Minimum Pulse Width 'divisor:reloj_lento|div[25]'
+Slack : -1.000
+TNS   : -12.000
+
+Type  : Slow 1200mV 0C Model Setup 'clk'
+Slack : -2.417
+TNS   : -85.400
+
+Type  : Slow 1200mV 0C Model Setup 'divisor:reloj_lento|div[25]'
+Slack : -1.334
+TNS   : -11.464
+
+Type  : Slow 1200mV 0C Model Hold 'clk'
+Slack : -0.059
+TNS   : -0.059
+
+Type  : Slow 1200mV 0C Model Hold 'divisor:reloj_lento|div[25]'
+Slack : 0.311
+TNS   : 0.000
+
+Type  : Slow 1200mV 0C Model Recovery 'divisor:reloj_lento|div[25]'
+Slack : -0.962
+TNS   : -10.404
+
+Type  : Slow 1200mV 0C Model Removal 'divisor:reloj_lento|div[25]'
+Slack : 1.226
+TNS   : 0.000
+
+Type  : Slow 1200mV 0C Model Minimum Pulse Width 'clk'
+Slack : -3.000
+TNS   : -59.000
+
+Type  : Slow 1200mV 0C Model Minimum Pulse Width 'divisor:reloj_lento|div[25]'
+Slack : -1.000
+TNS   : -12.000
+
+Type  : Fast 1200mV 0C Model Setup 'clk'
+Slack : -1.100
+TNS   : -32.809
+
+Type  : Fast 1200mV 0C Model Setup 'divisor:reloj_lento|div[25]'
+Slack : -0.412
+TNS   : -2.560
+
+Type  : Fast 1200mV 0C Model Hold 'clk'
+Slack : -0.056
+TNS   : -0.056
+
+Type  : Fast 1200mV 0C Model Hold 'divisor:reloj_lento|div[25]'
+Slack : 0.187
+TNS   : 0.000
+
+Type  : Fast 1200mV 0C Model Recovery 'divisor:reloj_lento|div[25]'
+Slack : -0.235
+TNS   : -2.004
+
+Type  : Fast 1200mV 0C Model Removal 'divisor:reloj_lento|div[25]'
+Slack : 0.703
+TNS   : 0.000
+
+Type  : Fast 1200mV 0C Model Minimum Pulse Width 'clk'
+Slack : -3.000
+TNS   : -62.315
+
+Type  : Fast 1200mV 0C Model Minimum Pulse Width 'divisor:reloj_lento|div[25]'
+Slack : -1.000
+TNS   : -12.000
+
+------------------------------------------------------------

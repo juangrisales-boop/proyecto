@@ -1,0 +1,113 @@
+LIBRARY ieee;
+USE ieee.std_logic_1164.ALL;
+USE ieee.numeric_std.ALL;
+
+ENTITY segun IS
+    PORT (
+        clk     : IN std_logic;  -- Reloj 50MHz de la FPGA
+        reset   : IN std_logic;  -- Botón para volver a 0:00
+        start   : IN std_logic;  -- Botón para iniciar
+        stop    : IN std_logic;  -- Botón para pausar
+        -- Salidas a los 3 displays de 7 segmentos
+        hex_min : OUT std_logic_vector(6 DOWNTO 0); -- Minutos (0-9)
+        hex_dec : OUT std_logic_vector(6 DOWNTO 0); -- Segundos: Decenas (0-5)
+        hex_uni : OUT std_logic_vector(6 DOWNTO 0)  -- Segundos: Unidades (0-9)
+    );
+END segun;
+
+ARCHITECTURE a OF segun IS
+
+    SIGNAL clk_1s : std_logic;
+    SIGNAL running : std_logic := '0'; -- Memoria para saber si está contando o en pausa
+    
+    -- Señales para cada dígito
+    SIGNAL m_uni : UNSIGNED(3 DOWNTO 0) := (others => '0');
+    SIGNAL s_dec : UNSIGNED(3 DOWNTO 0) := (others => '0');
+    SIGNAL s_uni : UNSIGNED(3 DOWNTO 0) := (others => '0');
+
+    -- Tu divisor de frecuencia de siempre
+    COMPONENT divisor
+        PORT ( clk, reset : IN std_logic; slow_clk: OUT std_logic );
+    END COMPONENT;
+
+BEGIN
+
+    -- =========================================================
+    -- 1. ESTRUCTURAL: Obtener el 1 Hz
+    -- =========================================================
+    reloj_lento: divisor PORT MAP (clk => clk, reset => reset, slow_clk => clk_1s);
+
+    -- =========================================================
+    -- 2. COMPORTAMENTAL A: Control de Start / Stop
+    -- =========================================================
+    -- Usamos el reloj rápido para que los botones respondan al instante
+    PROCESS(clk, reset)
+    BEGIN
+        IF reset = '1' THEN
+            running <= '0';
+        ELSIF rising_edge(clk) THEN
+            IF start = '1' THEN
+                running <= '1';
+            ELSIF stop = '1' THEN
+                running <= '0';
+            END IF;
+        END IF;
+    END PROCESS;
+
+    -- =========================================================
+    -- 2. COMPORTAMENTAL B: Lógica de conteo del reloj
+    -- =========================================================
+    PROCESS(clk_1s, reset)
+    BEGIN
+        IF reset = '1' THEN
+            m_uni <= (others => '0');
+            s_dec <= (others => '0');
+            s_uni <= (others => '0');
+            
+        ELSIF rising_edge(clk_1s) THEN
+            IF running = '1' THEN
+                -- Lógica de un reloj digital real
+                IF s_uni = 9 THEN
+                    s_uni <= (others => '0');
+                    IF s_dec = 5 THEN
+                        s_dec <= (others => '0');
+                        IF m_uni = 9 THEN
+                            m_uni <= (others => '0'); -- Se reinicia al llegar a 9:59
+                        ELSE
+                            m_uni <= m_uni + 1;
+                        END IF;
+                    ELSE
+                        s_dec <= s_dec + 1;
+                    END IF;
+                ELSE
+                    s_uni <= s_uni + 1;
+                END IF;
+            END IF;
+        END IF;
+    END PROCESS;
+
+    -- =========================================================
+    -- 3. FLUJO DE DATOS: Decodificadores a 7 Segmentos (Ánodo Común)
+    -- =========================================================
+    
+    -- Display de Minutos
+    WITH m_uni SELECT
+        hex_min <= "1000000" WHEN "0000", "1111001" WHEN "0001", "0100100" WHEN "0010",
+                   "0110000" WHEN "0011", "0011001" WHEN "0100", "0010010" WHEN "0101",
+                   "0000010" WHEN "0110", "1111000" WHEN "0111", "0000000" WHEN "1000",
+                   "0010000" WHEN "1001", "1111111" WHEN OTHERS;
+
+    -- Display de Decenas de Segundo (Solo llega a 5)
+    WITH s_dec SELECT
+        hex_dec <= "1000000" WHEN "0000", "1111001" WHEN "0001", "0100100" WHEN "0010",
+                   "0110000" WHEN "0011", "0011001" WHEN "0100", "0010010" WHEN "0101",
+                   "1111111" WHEN OTHERS;
+
+    -- Display de Unidades de Segundo
+    WITH s_uni SELECT
+        hex_uni <= "1000000" WHEN "0000", "1111001" WHEN "0001", "0100100" WHEN "0010",
+                   "0110000" WHEN "0011", "0011001" WHEN "0100", "0010010" WHEN "0101",
+                   "0000010" WHEN "0110", "1111000" WHEN "0111", "0000000" WHEN "1000",
+                   "0010000" WHEN "1001", "1111111" WHEN OTHERS;
+
+END a;

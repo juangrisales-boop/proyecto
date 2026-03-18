@@ -1,0 +1,128 @@
+LIBRARY ieee;
+USE ieee.std_logic_1164.ALL;
+USE ieee.numeric_std.ALL;
+
+ENTITY uvo IS
+    PORT (
+        clk     : IN std_logic;  -- Reloj 50MHz de la FPGA
+        btn     : IN std_logic;  -- El unico botonn (Start/Stop/Reset)
+        min : OUT std_logic_vector(6 DOWNTO 0);
+        dec : OUT std_logic_vector(6 DOWNTO 0);
+        uni : OUT std_logic_vector(6 DOWNTO 0)
+    );
+END uvo;
+
+ARCHITECTURE mixta OF uvo IS
+
+    SIGNAL clk_1s : std_logic;
+    SIGNAL running : std_logic := '0';
+    SIGNAL reset_interno : std_logic := '0'; -- El reset ahora lo genera la FPGA, no un pin fisico
+    
+    -- Señales para el control del boton
+    SIGNAL btn_ant : std_logic := '0';
+    SIGNAL cuenta_2s : integer range 0 to 100000000 := 0; -- Para contar 2 segundos exactos
+
+    -- Señales para cada digito
+    SIGNAL m_uni : UNSIGNED(3 DOWNTO 0) := (others => '0');
+    SIGNAL s_dec : UNSIGNED(3 DOWNTO 0) := (others => '0');
+    SIGNAL s_uni : UNSIGNED(3 DOWNTO 0) := (others => '0');
+
+    -- Tu divisor de frecuencia de siempre
+    COMPONENT divisor
+        PORT ( clk, reset : IN std_logic; slow_clk: OUT std_logic );
+    END COMPONENT;
+
+BEGIN
+
+    -- obtener el 1 Hz
+   
+    -- El divisor siempre esta encendido, por eso le mandamos un '0' al reset
+    reloj_lento: divisor PORT MAP (clk => clk, reset => '0', slow_clk => clk_1s);
+
+   
+    -- lgica del boton unico
+     
+    PROCESS(clk)
+    BEGIN
+        IF rising_edge(clk) THEN
+            btn_ant <= btn; -- Guardamos el estado anterior para detectar el clic
+
+            -- logica para el RESET (Presionar por 2 segundos)
+            IF btn = '1' THEN
+                -- Si esta presionado, empezamos a contar
+                IF cuenta_2s < 100000000 THEN
+                    cuenta_2s <= cuenta_2s + 1;
+                ELSE
+                    -- Llego a 2 segundos (100 millones de ciclos)
+                    reset_interno <= '1';
+                    running <= '0'; -- Lo pausamos automaticamente al resetear
+                END IF;
+            ELSE
+                -- Si soltamos el boton, la cuenta de 2s vuelve a cero
+                cuenta_2s <= 0;
+                reset_interno <= '0';
+            END IF;
+
+            -- logica para START/STOP alternado (Pulsacion corta)
+            -- Detectamos el momento exacto en que pasa de 0 a 1 (Flanco de subida)
+            IF btn = '1' AND btn_ant = '0' THEN
+                running <= NOT running; -- Invierte el estado: de play a pausa o viceversa
+            END IF;
+
+        END IF;
+    END PROCESS;
+ 
+    -- logica de conteo del reloj
+     
+    PROCESS(clk_1s, reset_interno)
+    BEGIN
+        IF reset_interno = '1' THEN
+            m_uni <= (others => '0');
+            s_dec <= (others => '0');
+            s_uni <= (others => '0');
+            
+        ELSIF rising_edge(clk_1s) THEN
+            IF running = '1' THEN
+                IF s_uni = 9 THEN
+                    s_uni <= (others => '0');
+                    IF s_dec = 5 THEN
+                        s_dec <= (others => '0');
+                        IF m_uni = 9 THEN
+                            m_uni <= (others => '0'); -- Se reinicia al llegar a 9:59
+                        ELSE
+                            m_uni <= m_uni + 1;
+                        END IF;
+                    ELSE
+                        s_dec <= s_dec + 1;
+                    END IF;
+                ELSE
+                    s_uni <= s_uni + 1;
+                END IF;
+            END IF;
+        END IF;
+    END PROCESS;
+ 
+    --   Decodificadores a 7 Segmentos  
+     
+    
+    -- Display de Minutos
+    WITH m_uni SELECT
+        min <= "1000000" WHEN "0000", "1111001" WHEN "0001", "0100100" WHEN "0010",
+                   "0110000" WHEN "0011", "0011001" WHEN "0100", "0010010" WHEN "0101",
+                   "0000010" WHEN "0110", "1111000" WHEN "0111", "0000000" WHEN "1000",
+                   "0010000" WHEN "1001", "1111111" WHEN OTHERS;
+
+    -- Display de Decenas de Segundo (Solo llega a 5)
+    WITH s_dec SELECT
+        dec <= "1000000" WHEN "0000", "1111001" WHEN "0001", "0100100" WHEN "0010",
+                   "0110000" WHEN "0011", "0011001" WHEN "0100", "0010010" WHEN "0101",
+                   "1111111" WHEN OTHERS;
+
+    -- Display de Unidades de Segundo
+    WITH s_uni SELECT
+        uni <= "1000000" WHEN "0000", "1111001" WHEN "0001", "0100100" WHEN "0010",
+                   "0110000" WHEN "0011", "0011001" WHEN "0100", "0010010" WHEN "0101",
+                   "0000010" WHEN "0110", "1111000" WHEN "0111", "0000000" WHEN "1000",
+                   "0010000" WHEN "1001", "1111111" WHEN OTHERS;
+
+END mixta;
